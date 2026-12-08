@@ -1,16 +1,10 @@
 # TaskFlow – Automated DevOps Pipeline
 
-A React + Vite task management dashboard paired with an automated DevOps pipeline using **GitHub**, **ESLint**, **Playwright**, **Podman**, and **GitHub Actions**.
-
-## Architecture Flow
-
-```text
-Code Push / PR -> GitHub -> GitHub Actions -> ESLint -> Playwright E2E -> Vite Production Build -> Podman Build & Run -> HTTP Verification
-```
+A React + Vite task management dashboard paired with an automated CI/CD pipeline using **GitHub**, **ESLint**, **Playwright**, **Podman**, and **GitHub Actions**.
 
 ## Features
 
-- Create tasks with `low`, `medium`, or `high` priority
+- Add tasks with `low`, `medium`, or `high` priority
 - Toggle task completion, edit inline, and delete tasks
 - Filter by `All`, `Active`, or `Completed` tabs and search by title
 - Persist tasks in `localStorage` (`taskflow_tasks_v1`)
@@ -19,11 +13,56 @@ Code Push / PR -> GitHub -> GitHub Actions -> ESLint -> Playwright E2E -> Vite P
 ## Tech Stack
 
 - **Frontend:** React 18, Vite 5, CSS
-- **Static Analysis:** ESLint 10 (`eslint.config.js`)
+- **Static Code Analysis:** ESLint 10 (`eslint.config.js`)
+- **E2E Browser Testing:** Playwright (`playwright.config.js`, `tests/taskflow.spec.js`)
 - **Unit Testing:** Vitest + React Testing Library (`src/App.test.jsx`)
-- **E2E Testing:** Playwright (`tests/taskflow.spec.js`)
-- **Containerization:** Podman (`Containerfile`, multi-stage Node 20 Alpine -> Nginx Alpine)
-- **CI/CD:** GitHub Actions (`.github/workflows/taskflow-cicd.yml`)
+- **Containerization:** Podman (`Containerfile` multi-stage build)
+- **CI/CD Automation:** GitHub Actions (`.github/workflows/taskflow-cicd.yml`)
+
+---
+
+## How the CI/CD Pipeline Works
+
+Every `push` or `pull_request` to the `main` branch automatically triggers `.github/workflows/taskflow-cicd.yml`. The pipeline runs **3 sequential jobs** linked with `needs:` dependencies so that any failure immediately halts downstream stages:
+
+```text
+Push / PR to main
+       │
+       ▼
+1. code-quality (ESLint)
+       │  passes (0 errors, 0 warnings)
+       ▼
+2. automated-testing (Playwright E2E)
+       │  passes (builds app, serves on :4173, runs Chromium E2E)
+       ▼
+3. containerize-and-verify (Podman)
+       │  builds Containerfile, runs on :8080, verifies curl -f http://localhost:8080
+       ▼
+   Pipeline Passed
+```
+
+### Stage 1: `code-quality` (Static Analysis)
+- Checks out the repository and sets up Node.js 20 with npm caching.
+- Installs dependencies cleanly via `npm ci`.
+- Runs `npm run lint` (`eslint . --max-warnings 0`).
+- **Gate:** If any lint error or warning is found, the pipeline stops here and skips testing and containerization.
+
+### Stage 2: `automated-testing` (Playwright E2E)
+- Runs only after `code-quality` succeeds (`needs: code-quality`).
+- Installs dependencies and downloads Playwright's Chromium browser (`npx playwright install --with-deps chromium`).
+- Runs `npm run test:e2e`, which automatically executes `npm run build && npm run preview -- --port 4173` (configured in `playwright.config.js`) and runs `tests/taskflow.spec.js` to verify adding, completing, filtering, `localStorage` persistence across reloads, and deleting tasks.
+- Uploads `playwright-report/` as a workflow artifact (`if: always()`) for debugging.
+- **Gate:** If any browser assertion fails, the pipeline stops before building the container.
+
+### Stage 3: `containerize-and-verify` (Podman Build & HTTP Check)
+- Runs only after `automated-testing` succeeds (`needs: automated-testing`).
+- Builds a production container image using `Containerfile`:
+  - **Stage 1 (`node:20-alpine`):** Installs dependencies and builds the Vite static bundle (`dist/`).
+  - **Stage 2 (`nginx:alpine`):** Copies `dist/` into `/usr/share/nginx/html` and exposes port `80`.
+- Starts the container on port `8080:80` and verifies it serves HTTP 200 with `curl -f http://localhost:8080`.
+- Cleans up the container (`podman rm -f taskflow-container || true`) with `if: always()`.
+
+---
 
 ## Local Commands
 
@@ -47,23 +86,27 @@ npm run test:e2e
 npm run build
 ```
 
-## Containerization (Podman)
+## Local Podman Commands
 
 ```powershell
-# Build image
+# Build container image
 podman build -t taskflow-app:latest -f Containerfile .
 
 # Run container on port 8080
 podman run -d --name taskflow-container -p 8080:80 taskflow-app:latest
 
-# Verify HTTP response
-curl http://localhost:8080
+# Check running containers & verify HTTP response
+podman ps
+curl -f http://localhost:8080
 ```
 
 ## Pipeline Failure Demo
 
-To verify the quality gate blocks broken code:
-1. Introduce an unused variable in `src/App.jsx` (or break a test in `tests/taskflow.spec.js`).
-2. Push to a branch or open a Pull Request.
-3. Observe the `ESLint, Playwright E2E & Vite Build` job fail in GitHub Actions, preventing `Podman Build & HTTP Verification` from running.
-4. Revert the change and push again to see the pipeline pass.
+To demonstrate the pipeline halting on a failed quality gate:
+1. Add an unused lowercase variable inside `App()` in `src/App.jsx`:
+   ```jsx
+   const unusedDemoVar = 'trigger-eslint-failure';
+   ```
+2. Commit and push to `main`.
+3. In GitHub Actions, `code-quality` fails on `no-unused-vars`, and `automated-testing` and `containerize-and-verify` are skipped.
+4. Remove the line, commit, and push again to restore a passing pipeline.
