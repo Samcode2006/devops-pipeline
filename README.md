@@ -1,6 +1,8 @@
 # TaskFlow – Automated DevOps Pipeline
 
-A React + Vite task management dashboard paired with an automated CI/CD pipeline using **GitHub**, **ESLint**, **Playwright**, **Podman**, and **GitHub Actions**.
+[![TaskFlow CI/CD Pipeline](https://github.com/Samcode2006/devops-pipeline/actions/workflows/taskflow-cicd.yml/badge.svg)](https://github.com/Samcode2006/devops-pipeline/actions/workflows/taskflow-cicd.yml)
+
+**TaskFlow** is an end-to-end automated DevOps pipeline built for a React and Vite Task Management Dashboard. Every `push` and `pull_request` to `main` triggers a sequential, fail-fast **GitHub Actions** workflow that enforces static code quality with **ESLint**, validates user workflows in headless Chromium using **Playwright**, and packages and smoke-tests an **Nginx** production container using **Podman**.
 
 ## Features
 
