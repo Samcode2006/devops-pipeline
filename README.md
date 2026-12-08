@@ -23,7 +23,7 @@ Code Push / PR -> GitHub -> GitHub Actions -> ESLint -> Playwright E2E -> Vite P
 - **Unit Testing:** Vitest + React Testing Library (`src/App.test.jsx`)
 - **E2E Testing:** Playwright (`tests/taskflow.spec.js`)
 - **Containerization:** Podman (`Containerfile`, multi-stage Node 20 Alpine -> Nginx Alpine)
-- **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`)
+- **CI/CD:** GitHub Actions (`.github/workflows/taskflow-cicd.yml`)
 
 ## Local Commands
 
