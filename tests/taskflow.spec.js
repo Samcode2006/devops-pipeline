@@ -7,39 +7,43 @@ test.describe('TaskFlow Dashboard E2E', () => {
         await page.reload();
     });
 
-    test('should add, complete, filter, and delete a task', async ({ page }) => {
+    test('should add, complete, filter, persist, and delete a task', async ({ page }) => {
+        const taskTitle = 'Configure Podman Containerfile';
+
         // 1. Add a new task
-        const input = page.getByRole('textbox').first();
-        await input.fill('Configure Podman Containerfile');
+        const input = page.getByLabel('New task title');
+        await input.fill(taskTitle);
         await input.press('Enter');
 
-        const taskText = page.getByText('Configure Podman Containerfile');
+        const taskText = page.getByText(taskTitle);
         await expect(taskText).toBeVisible();
 
         // 2. Mark task as completed
-        const checkbox = page.getByRole('checkbox').first();
-        if (await checkbox.isVisible()) {
-            await checkbox.check();
-            await expect(checkbox).toBeChecked();
-        } else {
-            await taskText.click();
-        }
+        const checkbox = page.getByRole('checkbox', {
+            name: `Mark "${taskTitle}" as completed`,
+        });
+        await checkbox.check();
+        await expect(checkbox).toBeChecked();
 
-        // 3. Filter tasks by Completed, then return to All
-        const completedFilter = page.getByRole('button', { name: /completed/i });
-        if (await completedFilter.isVisible()) {
-            await completedFilter.click();
-            await expect(taskText).toBeVisible();
-        }
+        // 3. Filter tasks by Completed, Active (Pending), then return to All
+        await page.getByRole('tab', { name: /^Completed/i }).click();
+        await expect(taskText).toBeVisible();
 
-        const allFilter = page.getByRole('button', { name: /all/i });
-        if (await allFilter.isVisible()) {
-            await allFilter.click();
-        }
-
-        // 4. Delete the task
-        const deleteBtn = page.getByRole('button', { name: /delete|remove|×|🗑/i }).first();
-        await deleteBtn.click();
+        await page.getByRole('tab', { name: /^Active/i }).click();
         await expect(taskText).not.toBeVisible();
+
+        await page.getByRole('tab', { name: /^All/i }).click();
+        await expect(taskText).toBeVisible();
+
+        // 4. Reload page to verify localStorage persistence
+        await page.reload();
+        await expect(page.getByText(taskTitle)).toBeVisible();
+        await expect(
+            page.getByRole('checkbox', { name: `Mark "${taskTitle}" as active` })
+        ).toBeChecked();
+
+        // 5. Delete the task
+        await page.getByRole('button', { name: `Delete "${taskTitle}"` }).click();
+        await expect(page.getByText(taskTitle)).not.toBeVisible();
     });
 });

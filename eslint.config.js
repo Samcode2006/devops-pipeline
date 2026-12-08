@@ -28,6 +28,12 @@ export default [
         },
     },
     {
+        files: ['*.config.js'],
+        languageOptions: {
+            globals: globals.node,
+        },
+    },
+    {
         files: ['**/*.test.{js,jsx}', '**/*.spec.{js,jsx}'],
         languageOptions: {
             globals: {
