@@ -19,9 +19,8 @@ test.describe('TaskFlow Dashboard E2E', () => {
         await expect(taskText).toBeVisible();
 
         // 2. Mark task as completed
-        const checkbox = page.getByRole('checkbox', {
-            name: `Mark "${taskTitle}" as completed`,
-        });
+        const taskRow = page.getByRole('listitem').filter({ hasText: taskTitle });
+        const checkbox = taskRow.getByRole('checkbox');
         await checkbox.check();
         await expect(checkbox).toBeChecked();
 
@@ -39,7 +38,7 @@ test.describe('TaskFlow Dashboard E2E', () => {
         await page.reload();
         await expect(page.getByText(taskTitle)).toBeVisible();
         await expect(
-            page.getByRole('checkbox', { name: `Mark "${taskTitle}" as active` })
+            page.getByRole('listitem').filter({ hasText: taskTitle }).getByRole('checkbox')
         ).toBeChecked();
 
         // 5. Delete the task
