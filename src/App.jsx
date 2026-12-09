@@ -1,10 +1,32 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import TaskForm from './components/TaskForm.jsx';
 import TaskItem from './components/TaskItem.jsx';
 import './App.css';
 
 const STORAGE_KEY = 'taskflow_tasks_v1';
 const FILTERS = ['all', 'active', 'completed'];
+const PRIORITIES = ['low', 'medium', 'high'];
+const TASK_TITLE_MAX_LENGTH = 120;
+
+function sanitizeTask(task) {
+  if (!task || typeof task !== 'object') {
+    return null;
+  }
+
+  const title =
+    typeof task.title === 'string' ? task.title.trim().slice(0, TASK_TITLE_MAX_LENGTH) : '';
+  if (!title) {
+    return null;
+  }
+
+  return {
+    id: typeof task.id === 'string' && task.id ? task.id : createTaskId(),
+    title,
+    priority: PRIORITIES.includes(task.priority) ? task.priority : 'medium',
+    completed: task.completed === true,
+    createdAt: typeof task.createdAt === 'string' ? task.createdAt : new Date().toISOString(),
+  };
+}
 
 function loadInitialTasks() {
   try {
@@ -13,7 +35,19 @@ function loadInitialTasks() {
       return [];
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    const seenIds = new Set();
+    return parsed.reduce((validTasks, task) => {
+      const sanitized = sanitizeTask(task);
+      if (sanitized && !seenIds.has(sanitized.id)) {
+        seenIds.add(sanitized.id);
+        validTasks.push(sanitized);
+      }
+      return validTasks;
+    }, []);
   } catch {
     return [];
   }
@@ -104,7 +138,7 @@ export default function App() {
             <h1>Task Manager</h1>
             <p className="app-subtitle">Organize your work with priorities and quick filters</p>
           </div>
-          <span className="stats-pill" data-testid="active-count">
+          <span className="stats-pill" data-testid="active-count" aria-live="polite">
             {counts.active} {counts.active === 1 ? 'task' : 'tasks'} left
           </span>
         </header>
@@ -118,6 +152,8 @@ export default function App() {
                 key={key}
                 type="button"
                 role="tab"
+                id={`filter-${key}`}
+                aria-controls="task-results"
                 aria-selected={filter === key}
                 className={`filter-tab ${filter === key ? 'active' : ''}`}
                 onClick={() => setFilter(key)}
@@ -126,35 +162,49 @@ export default function App() {
               </button>
             ))}
           </div>
-          <input
-            type="search"
-            className="search-input"
-            placeholder="Search tasks..."
-            aria-label="Search tasks"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+          <div className="search-field">
+            <input
+              type="search"
+              className="search-input"
+              placeholder="Search tasks..."
+              aria-label="Search tasks"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="search-clear"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery('')}
+              >
+                ×
+              </button>
+            )}
+          </div>
         </div>
 
-        {visibleTasks.length === 0 ? (
-          <p className="empty-state">
-            {tasks.length === 0
-              ? 'No tasks yet. Add one above to get started.'
-              : 'No tasks match your current filter.'}
-          </p>
-        ) : (
-          <ul className="task-list">
-            {visibleTasks.map((task) => (
-              <TaskItem
-                key={task.id}
-                task={task}
-                onToggle={handleToggleTask}
-                onUpdate={handleUpdateTask}
-                onDelete={handleDeleteTask}
-              />
-            ))}
-          </ul>
-        )}
+        <div id="task-results" role="tabpanel" aria-labelledby={`filter-${filter}`}>
+          {visibleTasks.length === 0 ? (
+            <p className="empty-state" aria-live="polite">
+              {tasks.length === 0
+                ? 'No tasks yet. Add one above to get started.'
+                : 'No tasks match your current filter.'}
+            </p>
+          ) : (
+            <ul className="task-list">
+              {visibleTasks.map((task) => (
+                <TaskItem
+                  key={task.id}
+                  task={task}
+                  onToggle={handleToggleTask}
+                  onUpdate={handleUpdateTask}
+                  onDelete={handleDeleteTask}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
 
         <footer className="card-footer">
           <span data-testid="summary-text">

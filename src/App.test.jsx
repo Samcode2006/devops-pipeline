@@ -102,4 +102,36 @@ describe('Task Manager App', () => {
     render(<App />);
     expect(screen.getByText('Keep me')).toBeTruthy();
   });
+
+  it('clears an active search query', () => {
+    render(<App />);
+    addTask('Build Docker image');
+    addTask('Update README');
+
+    fireEvent.change(screen.getByLabelText('Search tasks'), {
+      target: { value: 'docker' },
+    });
+    expect(screen.queryByText('Update README')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('Update README')).toBeTruthy();
+    expect(screen.getByLabelText('Search tasks').value).toBe('');
+  });
+
+  it('ignores malformed localStorage tasks and normalizes valid ones', () => {
+    window.localStorage.setItem(
+      'taskflow_tasks_v1',
+      JSON.stringify([
+        null,
+        { id: 'invalid-title' },
+        { id: 'valid', title: '  Valid task  ', priority: 'unknown', completed: false },
+      ])
+    );
+
+    render(<App />);
+
+    expect(screen.getByText('Valid task')).toBeTruthy();
+    expect(screen.getByText('medium')).toBeTruthy();
+    expect(screen.getByTestId('active-count').textContent).toBe('1 task left');
+  });
 });

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 const PRIORITIES = ['low', 'medium', 'high'];
+const TASK_TITLE_MAX_LENGTH = 120;
 
 /**
  * Form for creating a new task with a title and priority.
@@ -27,6 +28,7 @@ export default function TaskForm({ onAddTask }) {
         className="task-input"
         placeholder="Add a new task..."
         aria-label="New task title"
+        maxLength={TASK_TITLE_MAX_LENGTH}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
