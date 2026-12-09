@@ -1,31 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import TaskForm from './components/TaskForm.jsx';
 import TaskItem from './components/TaskItem.jsx';
 import './App.css';
 
 const STORAGE_KEY = 'taskflow_tasks_v1';
 const FILTERS = ['all', 'active', 'completed'];
-const PRIORITIES = ['low', 'medium', 'high'];
-const TASK_TITLE_MAX_LENGTH = 120;
-
-function sanitizeTask(task) {
-  if (!task || typeof task !== 'object') {
-    return null;
-  }
-
-  const title = typeof task.title === 'string' ? task.title.trim().slice(0, TASK_TITLE_MAX_LENGTH) : '';
-  if (!title) {
-    return null;
-  }
-
-  return {
-    id: typeof task.id === 'string' && task.id ? task.id : createTaskId(),
-    title,
-    priority: PRIORITIES.includes(task.priority) ? task.priority : 'medium',
-    completed: task.completed === true,
-    createdAt: typeof task.createdAt === 'string' ? task.createdAt : new Date().toISOString(),
-  };
-}
 
 function loadInitialTasks() {
   try {
@@ -34,19 +13,7 @@ function loadInitialTasks() {
       return [];
     }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    const seenIds = new Set();
-    return parsed.reduce((validTasks, task) => {
-      const sanitized = sanitizeTask(task);
-      if (sanitized && !seenIds.has(sanitized.id)) {
-        seenIds.add(sanitized.id);
-        validTasks.push(sanitized);
-      }
-      return validTasks;
-    }, []);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -151,8 +118,6 @@ export default function App() {
                 key={key}
                 type="button"
                 role="tab"
-                id={`filter-${key}`}
-                aria-controls="task-results"
                 aria-selected={filter === key}
                 className={`filter-tab ${filter === key ? 'active' : ''}`}
                 onClick={() => setFilter(key)}
@@ -161,37 +126,24 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="search-field">
-            <input
-              type="search"
-              className="search-input"
-              placeholder="Search tasks..."
-              aria-label="Search tasks"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="search-clear"
-                aria-label="Clear search"
-                onClick={() => setSearchQuery('')}
-              >
-                ×
-              </button>
-            )}
-          </div>
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Search tasks..."
+            aria-label="Search tasks"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
 
-        <div id="task-results" role="tabpanel" aria-labelledby={`filter-${filter}`}>
-          {visibleTasks.length === 0 ? (
-            <p className="empty-state">
-              {tasks.length === 0
-                ? 'No tasks yet. Add one above to get started.'
-                : 'No tasks match your current filter.'}
-            </p>
-          ) : (
-            <ul className="task-list">
+        {visibleTasks.length === 0 ? (
+          <p className="empty-state">
+            {tasks.length === 0
+              ? 'No tasks yet. Add one above to get started.'
+              : 'No tasks match your current filter.'}
+          </p>
+        ) : (
+          <ul className="task-list">
             {visibleTasks.map((task) => (
               <TaskItem
                 key={task.id}
@@ -201,9 +153,8 @@ export default function App() {
                 onDelete={handleDeleteTask}
               />
             ))}
-            </ul>
-          )}
-        </div>
+          </ul>
+        )}
 
         <footer className="card-footer">
           <span data-testid="summary-text">
