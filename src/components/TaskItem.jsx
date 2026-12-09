@@ -1,7 +1,6 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 
 const PRIORITIES = ['low', 'medium', 'high'];
-const TASK_TITLE_MAX_LENGTH = 120;
 
 /**
  * Single task row supporting completion toggle, inline editing, and deletion.
@@ -47,7 +46,6 @@ export default function TaskItem({ task, onToggle, onUpdate, onDelete }) {
             type="text"
             className="task-input"
             aria-label="Edit task title"
-            maxLength={TASK_TITLE_MAX_LENGTH}
             value={draftTitle}
             onChange={(e) => setDraftTitle(e.target.value)}
             autoFocus
