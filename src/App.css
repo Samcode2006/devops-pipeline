@@ -104,7 +104,7 @@
 
 .btn-primary {
   background: var(--accent);
-  color: #ffffff;
+  color: #000000;
 }
 
 .btn-primary:hover:not(:disabled) {
