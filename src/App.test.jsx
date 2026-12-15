@@ -17,7 +17,7 @@ describe('Task Manager App', () => {
 
   it('renders heading and empty state initially', () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Task Manager' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Task Manager App' })).toBeTruthy();
     expect(screen.getByText('No tasks yet. Add one above to get started.')).toBeTruthy();
     expect(screen.getByTestId('active-count').textContent).toBe('0 tasks left');
   });
